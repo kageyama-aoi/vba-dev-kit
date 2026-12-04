@@ -48,6 +48,7 @@
 | C-10 | `Optional` キーワードの付け忘れ | 複数箇所から呼ぶ Sub の引数は Optional + デフォルト値を早めに検討 |
 | C-11 | `Scripting.Dictionary` の生成忘れ | `Object` 宣言だけでは Nothing。`Set dict = CreateObject(...)` を宣言直後に |
 | C-12 | `OnAction` / `OnTime` のマクロパス書式 | `'ブック名'!モジュール名.Sub名` が基本形。クラスモジュールはモジュール名必須 |
+| C-13 | VBEの「エラー トラップ」設定 | 「すべてのエラーで中断」だと `On Error Resume Next` の握りつぶしも中断される。「エラー処理の対象外のエラーで中断」に戻す |
 
 #### D：外部ブック操作マクロ（条件付き）
 
@@ -558,6 +559,34 @@ btn.OnAction = "'" & ThisWorkbook.Name & "'!ThisWorkbook.MyMacro"
 Application.OnTime Now + TimeValue("00:00:03"), _
     "'" & ThisWorkbook.Name & "'!ThisWorkbook.ClearStatusBar"
 ```
+
+---
+
+### ■ C-13 VBEの「エラー トラップ」設定が `On Error Resume Next` を無視する
+
+・VBEの `ツール → オプション → 全般 → エラー トラップ` が「**すべてのエラーで中断**」になっていると、
+  `On Error Resume Next` で意図的に握りつぶしているエラーでもVBEが強制的に中断する
+・「シートが存在しない場合はNothingにする」等の**正常系として書いたエラー処理**が、
+  あたかもバグであるかのように見えてしまい、原因調査で無駄な時間を使う
+・デフォルト設定は「**エラー処理の対象外のエラーで中断**」（＝未処理のエラーのみで中断）。
+  これに戻せば `On Error Resume Next` の範囲内では止まらなくなる
+・通常の運用（VBE を開かずマクロボタンから実行するだけ）ではこの設定は影響しないため、
+  「開発者のPCでだけ実行時エラーが出る」という報告を受けたら、まずこの設定を疑う
+
+```vba
+' 正常系として書いたエラー処理（バグではない）
+Dim wsExist As Worksheet
+On Error Resume Next
+Set wsExist = ThisWorkbook.Sheets(DRAFT_SHEET_NAME)   ' シートが無ければ実行時エラー9番 → 握りつぶす
+On Error GoTo 0
+
+If Not wsExist Is Nothing Then
+    ' 既存シートがある場合の処理
+End If
+```
+
+**確認手順**：VBE → `ツール` → `オプション` → `全般` タブ → `エラー トラップ` グループ →
+「エラー処理の対象外のエラーで中断」を選択する。
 
 ---
 
